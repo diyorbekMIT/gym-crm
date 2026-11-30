@@ -112,6 +112,12 @@
             <scope>test</scope>
         </dependency>
 
+        <!-- ActiveMQ / JMS Messaging -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-activemq</artifactId>
+        </dependency>
+
     </dependencies>
 
     <build>

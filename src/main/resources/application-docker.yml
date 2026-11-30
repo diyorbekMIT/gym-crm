@@ -17,7 +17,6 @@ logging:
     com.gym.crm: INFO
     org.hibernate.SQL: INFO
 
-
 eureka:
   client:
     service-url:
