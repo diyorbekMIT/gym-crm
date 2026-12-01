@@ -1,0 +1,25 @@
+spring:
+  application:
+    name: trainer-workload-integration-test
+  data:
+    mongodb:
+      auto-index-creation: true
+  activemq:
+    user: admin
+    password: admin
+
+server:
+  port: 0
+
+security:
+  jwt:
+    secret: 404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970
+
+workload:
+  queue:
+    name: trainer.workload.queue
+    dlq: trainer.workload.dlq
+
+eureka:
+  client:
+    enabled: false
