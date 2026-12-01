@@ -1,6 +1,7 @@
 package com.gym.workload.messaging;
 
 import com.gym.workload.dto.request.TrainerWorkloadRequest;
+import com.gym.workload.service.InvalidWorkloadEventException;
 import com.gym.workload.service.WorkloadService;
 import jakarta.jms.JMSException;
 import jakarta.jms.Message;
@@ -18,6 +19,7 @@ import org.springframework.jms.support.converter.MessageConverter;
 import org.springframework.stereotype.Component;
 
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Component
@@ -49,7 +51,47 @@ public class WorkloadMessageListener {
 
     @JmsListener(destination = "${workload.queue.name}")
     public void receive(Message message) throws JMSException {
-        String transactionId = message.getStringProperty(TRANSACTION_ID_PROPERTY);
+        String transactionId = UUID.randomUUID().toString();
+        String previousTransactionId = MDC.get("transactionId");
+        MDC.put("transactionId", transactionId);
+        long startTime = System.currentTimeMillis();
+
+        try {
+            String propagatedTransactionId = message.getStringProperty(TRANSACTION_ID_PROPERTY);
+            if (propagatedTransactionId != null && !propagatedTransactionId.isBlank()) {
+                transactionId = propagatedTransactionId;
+                MDC.put("transactionId", transactionId);
+            }
+            LOGGER.info(
+                    "Transaction START | transactionId={} | destination={}",
+                    transactionId,
+                    message.getJMSDestination()
+            );
+            String outcome = processMessage(message, transactionId);
+            LOGGER.info(
+                    "Transaction END | transactionId={} | outcome={} | durationMs={}",
+                    transactionId,
+                    outcome,
+                    System.currentTimeMillis() - startTime
+            );
+        } catch (JMSException | RuntimeException exception) {
+            LOGGER.error(
+                    "Transaction ERROR | transactionId={} | message={}",
+                    transactionId,
+                    exception.getMessage(),
+                    exception
+            );
+            throw exception;
+        } finally {
+            if (previousTransactionId == null) {
+                MDC.remove("transactionId");
+            } else {
+                MDC.put("transactionId", previousTransactionId);
+            }
+        }
+    }
+
+    private String processMessage(Message message, String transactionId) throws JMSException {
         Object converted;
         try {
             converted = messageConverter.fromMessage(message);
@@ -59,12 +101,12 @@ public class WorkloadMessageListener {
                     transactionId,
                     "Message conversion failed: " + exception.getMessage()
             );
-            return;
+            return "routed-to-dlq";
         }
 
         if (!(converted instanceof TrainerWorkloadRequest request)) {
             routeToDeadLetterQueue(message, transactionId, "Message body is not a workload request");
-            return;
+            return "routed-to-dlq";
         }
 
         Set<ConstraintViolation<TrainerWorkloadRequest>> violations = validator.validate(request);
@@ -73,24 +115,20 @@ public class WorkloadMessageListener {
                     .map(violation -> violation.getPropertyPath() + " " + violation.getMessage())
                     .collect(Collectors.joining("; "));
             routeToDeadLetterQueue(message, transactionId, "Validation failed: " + reason);
-            return;
+            return "routed-to-dlq";
         }
 
-        String previousTransactionId = MDC.get("transactionId");
-        if (transactionId != null && !transactionId.isBlank()) {
-            MDC.put("transactionId", transactionId);
-        } else {
-            MDC.remove("transactionId");
-        }
         try {
             workloadService.processWorkload(request);
-        } finally {
-            if (previousTransactionId == null) {
-                MDC.remove("transactionId");
-            } else {
-                MDC.put("transactionId", previousTransactionId);
-            }
+        } catch (InvalidWorkloadEventException exception) {
+            routeToDeadLetterQueue(
+                    message,
+                    transactionId,
+                    "Workload event rejected: " + exception.getMessage()
+            );
+            return "routed-to-dlq";
         }
+        return "processed";
     }
 
     private void routeToDeadLetterQueue(

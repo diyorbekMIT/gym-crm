@@ -33,6 +33,7 @@ public class TrainerWorkloadClient {
         User trainerUser = training.getTrainer().getUser();
 
         TrainerWorkloadRequest request = new TrainerWorkloadRequest(
+                training.getId(),
                 trainerUser.getUsername(),
                 trainerUser.getFirstName(),
                 trainerUser.getLastName(),

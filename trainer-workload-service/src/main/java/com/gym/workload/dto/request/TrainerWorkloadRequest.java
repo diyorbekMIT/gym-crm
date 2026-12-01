@@ -8,6 +8,7 @@ import java.time.LocalDate;
 
 public record TrainerWorkloadRequest(
 
+        @NotNull @Positive Long trainingId,
         @NotBlank String trainerUsername,
         @NotBlank String trainerFirstName,
         @NotBlank String trainerLastName,

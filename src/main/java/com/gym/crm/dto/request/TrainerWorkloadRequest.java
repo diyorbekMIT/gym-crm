@@ -3,6 +3,7 @@ package com.gym.crm.dto.request;
 import java.time.LocalDate;
 
 public record TrainerWorkloadRequest(
+        Long trainingId,
         String trainerUsername,
         String trainerFirstName,
         String trainerLastName,

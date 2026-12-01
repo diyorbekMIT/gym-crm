@@ -7,6 +7,8 @@ import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Optional;
+
 @RestController
 @RequestMapping("/api/v1/trainer-workload")
 public class WorkloadController {
@@ -31,10 +33,9 @@ public class WorkloadController {
     public ResponseEntity<TrainerWorkloadSummaryResponse> getTrainerWorkload(
             @PathVariable String username
     ) {
-        TrainerWorkloadSummaryResponse summary = workloadService.getTrainerSummary(username);
-        if (summary == null) {
-            return ResponseEntity.notFound().build();
-        }
-        return ResponseEntity.ok(summary);
+        Optional<TrainerWorkloadSummaryResponse> summary =
+                workloadService.getTrainerSummary(username);
+        return summary.map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.<TrainerWorkloadSummaryResponse>notFound().build());
     }
 }

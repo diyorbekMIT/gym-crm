@@ -16,6 +16,18 @@ services:
       timeout: 5s
       retries: 5
 
+  mongodb:
+    image: mongo:7.0
+    container_name: gym-trainer-workload-mongodb
+    volumes:
+      - mongodb_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
   activemq:
     image: apache/activemq-classic:6.1.6
     container_name: gym-activemq
@@ -54,10 +66,13 @@ services:
       ACTIVEMQ_BROKER_URL: tcp://activemq:61616
       ACTIVEMQ_USER: admin
       ACTIVEMQ_PASSWORD: admin
+      MONGODB_URI: mongodb://mongodb:27017/trainer_workload
     depends_on:
       discovery-service:
         condition: service_healthy
       activemq:
+        condition: service_healthy
+      mongodb:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8081/actuator/health | grep -q '\"status\":\"UP\"'"]
@@ -100,3 +115,4 @@ services:
 
 volumes:
   postgres_data:
+  mongodb_data:
